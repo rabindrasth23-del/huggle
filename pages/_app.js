@@ -22,10 +22,18 @@ export default function App({ Component, pageProps }) {
   // Check auth on mount
   useEffect(() => {
     const getUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        setUser(session.user);
-        await fetchProfile(session.user.id);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          setUser(session.user);
+          try {
+            await fetchProfile(session.user.id);
+          } catch (e) {
+            console.warn('Profile fetch failed:', e);
+          }
+        }
+      } catch (e) {
+        console.warn('Auth session check failed:', e);
       }
       setLoading(false);
     };
