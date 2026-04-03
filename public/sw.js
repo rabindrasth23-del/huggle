@@ -1,10 +1,13 @@
 // Huggle Service Worker — Offline-first PWA
-const CACHE_NAME = 'huggle-v1';
+const CACHE_NAME = 'huggle-v2';
 const PRECACHE_URLS = [
   '/',
   '/keyboard',
   '/download',
   '/tools',
+  '/manifest.json',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
 ];
 
 // Install event — precache shell

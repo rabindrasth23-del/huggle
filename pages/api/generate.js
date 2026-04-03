@@ -1,40 +1,42 @@
-import { generateAIResponse, FEATURE_COSTS } from '../../lib/gemini';
+import { generateAIResponse } from '../../lib/gemini';
 
-// ============================================
-// /api/generate — Main AI Router Endpoint
-// Handles all feature requests via Gemini 1.5 Flash
-// ============================================
+// ═══════════════════════════════════════════
+// /api/generate — Simplified AI endpoint
+// Supports 3 modes: reply, improve, roast
+// ═══════════════════════════════════════════
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { feature, input, mode, options } = req.body;
+  const { mode, input, tone } = req.body;
 
-  // Validate required fields
-  if (!feature || !input) {
-    return res.status(400).json({ error: 'Missing required fields: feature, input' });
+  if (!mode || !input) {
+    return res.status(400).json({ error: 'Missing required fields: mode, input' });
   }
 
-  if (input.length > 50000) {
-    return res.status(400).json({ error: 'Input too long. Maximum 50,000 characters.' });
+  if (input.length > 10000) {
+    return res.status(400).json({ error: 'Input too long. Maximum 10,000 characters.' });
+  }
+
+  const validModes = ['reply', 'improve', 'roast'];
+  if (!validModes.includes(mode)) {
+    return res.status(400).json({ error: `Invalid mode. Use: ${validModes.join(', ')}` });
   }
 
   try {
     const { data, error } = await generateAIResponse({
-      feature,
+      mode,
       input,
-      mode: mode || 'auto',
-      options: options || {},
+      tone: tone || 'friendly',
     });
 
     if (error) {
-      // Specific handling for quota/rate limit errors
-      if (error.includes('429') || error.includes('quota') || error.includes('Too Many Requests')) {
-        return res.status(429).json({ 
-          error: 'AI is temporarily rate-limited. Please wait 30-60 seconds and try again. Free API keys have a limit of ~15 requests per minute.',
-          rateLimited: true
+      if (error.includes('429') || error.includes('quota') || error.includes('Too Many') || error.includes('RATE_LIMITED')) {
+        return res.status(429).json({
+          error: 'AI is temporarily busy. Please wait a moment and try again.',
+          rateLimited: true,
         });
       }
       return res.status(500).json({ error });
@@ -42,29 +44,24 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       success: true,
-      feature,
       mode,
-      cost: FEATURE_COSTS[feature] || 1,
-      result: data,
+      results: data.replies || [],
     });
   } catch (err) {
     console.error('API generate error:', err);
     const msg = err.message || '';
-    if (msg.includes('RATE_LIMITED') || msg.includes('429') || msg.includes('quota')) {
-      return res.status(429).json({ 
-        error: 'AI rate limit reached. Free API keys allow ~15 requests/minute. Please wait a moment and try again.',
-        rateLimited: true 
+    if (msg.includes('429') || msg.includes('rate') || msg.includes('quota')) {
+      return res.status(429).json({
+        error: 'AI rate limit. Please wait a moment.',
+        rateLimited: true,
       });
     }
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
-// Increase body size limit for chat analyzer (long conversations)
 export const config = {
   api: {
-    bodyParser: {
-      sizeLimit: '1mb',
-    },
+    bodyParser: { sizeLimit: '500kb' },
   },
 };
